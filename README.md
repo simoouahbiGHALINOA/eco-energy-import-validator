@@ -1,48 +1,56 @@
-# eco-energy-import-validator
+# ECO Energy Import Validator
 
-A typed batch-import pipeline with schema validation, normalization, and rejection reporting.
+Validate batches of interval-meter energy readings before they enter an operations or billing pipeline. The service normalizes meter identifiers and timestamps, checks energy units and interval boundaries, detects duplicate meter intervals within a batch, and returns row-specific rejection reasons. It uses synthetic sample records only; no external utility or customer data is bundled.
 
-## Domain
+## Run locally
 
-This repository implements a concrete energy operations design around assets and meter-reading records.
-
-## Architecture
-
-- Domain-specific entity validation
-- Atomic JSON persistence with startup recovery
-- Immutable audit history
-- REST-style HTTP endpoints
-- Dependency-free runtime
-- Focused unit/integration tests
-- GitHub Actions CI
-
-## API
-
-Start with:
+Requires Node.js 22 or later.
 
 ```powershell
 npm ci
+npm run check
+npm test
 npm start
 ```
 
-- `GET /health`
-- `GET /assets`
-- `POST /assets`
+The server listens on `http://127.0.0.1:4173` by default. Set `PORT` to change it.
 
-Example:
+## API
 
-```powershell
-curl.exe -H "Content-Type: application/json" -d "{\"id\":\"demo-1\",\"status\":\"active\"}" http://127.0.0.1:4173/assets
+- `GET /health` — service health.
+- `POST /imports/validate` — validate up to 1,000 interval readings (1 MiB request limit).
+
+Example request:
+
+```json
+{
+  "readings": [
+    {
+      "meterId": "meter-204",
+      "intervalStart": "2026-06-15T10:00:00Z",
+      "intervalEnd": "2026-06-15T10:15:00Z",
+      "energyKwh": 1.72
+    }
+  ]
+}
 ```
 
-## Tests
+Send it with:
 
 ```powershell
-npm ci
-npm test
+curl.exe -X POST http://127.0.0.1:4173/imports/validate -H "Content-Type: application/json" --data-binary "@readings.json"
+```
+
+The response includes normalized `accepted` records and `rejected` records with 1-based row numbers and field-level issue codes. A fully valid batch returns `200`; a structurally valid batch with rejected rows returns `422`; malformed JSON or request shape returns `400`.
+
+Validation requires timezone-qualified ISO 8601 timestamps, a positive interval no longer than 24 hours, a non-empty meter ID, and finite non-negative kWh. At most one reading per meter and interval start is accepted per batch. These checks are deliberately limited to data quality; meter-specific capacity, tariff, and settlement rules need utility-specific configuration.
+
+## Project checks
+
+```powershell
 npm run check
+npm test
+npm run build
 ```
 
-## Scope
-
-This is a complete standalone starter with real validation and persistence. It is not a hosted SaaS deployment, and external identity, scaling, and operator integrations are intentionally not included.
+The strict TypeScript compiler provides type-check/build checks. There is no separate linter configured in this repository.

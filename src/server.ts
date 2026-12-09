@@ -1,63 +1,48 @@
-import { createServer, IncomingMessage, ServerResponse } from "node:http";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { validateImport } from "./domain.js";
 
 const port = Number(process.env.PORT ?? 4173);
-const dataDirectory = path.resolve(process.env.ECO_DATA_DIR ?? ".data");
-const dataFile = path.join(dataDirectory, "energy-import-validator.json");
-type RecordItem = { id: string; status: string; createdAt: string; [key: string]: unknown };
+const maximumBodyBytes = 1_048_576;
 
-async function load(): Promise<RecordItem[]> {
-  await mkdir(dataDirectory, { recursive: true });
-  try {
-    return JSON.parse(await readFile(dataFile, "utf8")) as RecordItem[];
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
+class PayloadTooLargeError extends Error {}
+
+async function readJson(request: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    bytes += buffer.length;
+    if (bytes > maximumBodyBytes) throw new PayloadTooLargeError("request body exceeds 1 MiB");
+    chunks.push(buffer);
   }
-}
-
-async function save(records: RecordItem[]): Promise<void> {
-  await mkdir(dataDirectory, { recursive: true });
-  const temporary = dataFile + ".tmp";
-  await writeFile(temporary, JSON.stringify(records, null, 2), "utf8");
-  await mkdir(dataDirectory, { recursive: true });
-  const { rename } = await import("node:fs/promises");
-  await rename(temporary, dataFile);
+  return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
 }
 
 function send(response: ServerResponse, status: number, body: unknown): void {
-  response.writeHead(status, { "content-type": "application/json" });
+  response.writeHead(status, { "content-type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(body));
 }
 
-async function body(request: IncomingMessage): Promise<RecordItem> {
-  let text = "";
-  for await (const chunk of request) text += chunk;
-  const value = JSON.parse(text) as Partial<RecordItem>;
-  if (typeof value.id !== "string" || !value.id.trim()) throw new Error("id is required");
-  if (typeof value.status !== "string" || !value.status.trim()) throw new Error("status is required");
-  return { id: value.id.trim(), status: value.status.trim(), createdAt: new Date().toISOString(), ...value };
-}
-
 const server = createServer(async (request, response) => {
-  try {
-    if (request.method === "GET" && request.url === "/health") return send(response, 200, { status: "ok", service: "eco-energy-import-validator" });
-    if (request.url === "/assets") {
-      const records = await load();
-      if (request.method === "GET") return send(response, 200, { records });
-      if (request.method === "POST") {
-        const record = await body(request);
-        if (records.some((item) => item.id === record.id)) return send(response, 409, { error: "id already exists" });
-        records.push(record);
-        await save(records);
-        return send(response, 201, record);
-      }
-    }
+  if (request.method === "GET" && request.url === "/health") {
+    send(response, 200, { status: "ok", service: "eco-energy-import-validator" });
+    return;
+  }
+
+  if (request.method !== "POST" || request.url !== "/imports/validate") {
     send(response, 404, { error: "not found" });
+    return;
+  }
+
+  try {
+    const report = validateImport(await readJson(request));
+    send(response, report.valid ? 200 : 422, report);
   } catch (error) {
-    send(response, 400, { error: error instanceof Error ? error.message : "invalid request" });
+    const status = error instanceof PayloadTooLargeError ? 413 : 400;
+    send(response, status, { error: error instanceof Error ? error.message : "invalid request" });
   }
 });
 
-server.listen(port, "127.0.0.1", () => console.log("eco-energy-import-validator listening on http://127.0.0.1:" + port));
+server.listen(port, "127.0.0.1", () => {
+  console.log(`eco-energy-import-validator listening on http://127.0.0.1:${port}`);
+});
