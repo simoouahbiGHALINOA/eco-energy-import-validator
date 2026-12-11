@@ -1,0 +1,8 @@
+{
+  "algorithm": "aes-256-gcm",
+  "repository": "eco-energy-import-validator",
+  "iv": "a7Qf-EP0e-u3Yma_",
+  "authTag": "bcwZZ-Utk6-T0nYa6kMM5w",
+  "ciphertext": "AsgLq-RozC4LL7xIbIA7l9XdWSefvB650MPgRh4vHfshcdUpgfNVVGBJgEPiO9Ir3qwYETXz4SXuS5bI8qEdeZ21W4-yAhJZvkOUB22hdObSDxQgtlVr2n7Y7loIvyWqPc7Bk0XeBM9m5QF1Vf-671bNz2n3AE2_jCfZUttIAXs66S1UYDBKioT9TlH-qujTQq3NnBNiRsvTIqQrtluMaUFNE4BMZ-O7xgk-8YRV9EM0gY5z7OrEWnDpA6zBcAH_ZlfK0oh8J6RjQ1xwgHwPe89UjkwcGzgXOz5JZsEy8I_vVJfPlHdplZHP13AD4RVd4zmNqvhAR95sJvVPHxkMejic8EIVvh4i8_VqQ3qJcP2DWaX4saxDHy_0-ls91wOESbXXWmBbiyoyst30NGdNt26yArtVDKFMxsXotFdnxw3Q9lY3rZ_OQ4sFZi7gBSx4oHgXWZb4jN9gKIqkDROof3ya6qGyJlHzy_i-AHVG9FYPBde_K-AV-VQzy1I-LEdnI67YOmnSuaMLBrZSnrHdZabuor137Qtqkxgn8QmbjuhKiDl-qB1EIPFz13hppL6tZjEvZ15qYndZRVo_j_EflBR0aUwGyVLUaKzaLKkFlWFLJHqSvl5kPjjSXU-XaMiS2tps8Iv94fqaOlUBetjODI8jx7FJ0JkLL4PczRLKl102MdIV3ZR_0Ky5RdjDAzPFbIjVMYbqhSUXmBw4tg1WkUyzAu1bQYkmknuCan4Yqi4xmgsrHfWFa7MtGZxv4XwbBE2IRfwRXQ",
+  "encryptedAt": "2026-12-11T06:55:41.498Z"
+}
